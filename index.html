@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Career Readiness Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Desain Background Modern */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* Konsep Glassmorphism */
+        .dashboard-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            width: 100%;
+            max-width: 800px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-container { grid-template-columns: 1fr; }
+        }
+
+        h2 { margin-top: 0; font-size: 24px; font-weight: 600; letter-spacing: 1px; color: #00d2ff; }
+        
+        /* Desain Slider / Range Input */
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; color: #ddd; }
+        .val-display { font-weight: bold; color: #00d2ff; }
+        input[type=range] { width: 100%; cursor: pointer; accent-color: #00d2ff; }
+
+        /* Tombol Prediksi */
+        button {
+            width: 100%; padding: 15px;
+            background: linear-gradient(45deg, #00d2ff, #3a7bd5);
+            color: white; border: none; border-radius: 10px;
+            font-size: 16px; font-weight: bold; cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0, 210, 255, 0.4); }
+        button:disabled { background: #555; cursor: not-allowed; transform: none; }
+
+        /* Area Hasil */
+        .result-section {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px; padding: 20px;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+        }
+        .chart-container { position: relative; width: 100%; max-width: 250px; }
+        #scoreText {
+            position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 32px; font-weight: bold;
+        }
+        
+        /* Kategori dan Saran */
+        .category { font-size: 18px; font-weight: bold; margin: 15px 0; text-align: center; padding: 5px 15px; border-radius: 20px;}
+        .cat-danger { background: rgba(255, 75, 75, 0.2); color: #ff4b4b; border: 1px solid #ff4b4b; }
+        .cat-warning { background: rgba(255, 193, 7, 0.2); color: #ffc107; border: 1px solid #ffc107; }
+        .cat-success { background: rgba(40, 167, 69, 0.2); color: #28a745; border: 1px solid #28a745; }
+
+        .insights { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; width: 100%; font-size: 13px; line-height: 1.5; color: #ddd; box-sizing: border-box; }
+        .insights ul { padding-left: 20px; margin: 0; }
+        .insights li { margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <div class="input-section">
+        <h2>Data Mahasiswa</h2>
+        
+        <div class="form-group">
+            <label>Jam Penggunaan AI/Hari <span class="val-display" id="val_ai">2.5 Jam</span></label>
+            <input type="range" id="ai_usage" min="0" max="10" step="0.5" value="2.5" oninput="updateVal('ai_usage', 'val_ai', ' Jam')">
+        </div>
+        
+        <div class="form-group">
+            <label>Skor Ketergantungan AI <span class="val-display" id="val_dep">5 / 10</span></label>
+            <input type="range" id="dependency" min="1" max="10" step="1" value="5" oninput="updateVal('dependency', 'val_dep', ' / 10')">
+        </div>
+        
+        <div class="form-group">
+            <label>Jam Belajar Mandiri/Hari <span class="val-display" id="val_study">4.0 Jam</span></label>
+            <input type="range" id="study_hours" min="0" max="15" step="0.5" value="4.0" oninput="updateVal('study_hours', 'val_study', ' Jam')">
+        </div>
+
+        <div class="form-group">
+            <label>Jam Tidur/Hari <span class="val-display" id="val_sleep">7.0 Jam</span></label>
+            <input type="range" id="sleep" min="0" max="12" step="0.5" value="7.0" oninput="updateVal('sleep', 'val_sleep', ' Jam')">
+        </div>
+
+        <div class="form-group">
+            <label>Tingkat Stres <span class="val-display" id="val_stress">6 / 10</span></label>
+            <input type="range" id="stress" min="1" max="10" step="1" value="6" oninput="updateVal('stress', 'val_stress', ' / 10')">
+        </div>
+
+        <button id="btnPredict" onclick="prediksiSkor()">Analisis Sekarang</button>
+    </div>
+
+    <div class="result-section">
+        <h2>Hasil Prediksi AI</h2>
+        
+        <div class="chart-container">
+            <canvas id="gaugeChart"></canvas>
+            <div id="scoreText">0.0</div>
+        </div>
+
+        <div id="categoryLabel" class="category" style="display: none;"></div>
+
+        <div class="insights" id="insightsBox" style="display: none;">
+            <strong>Analisis & Saran:</strong>
+            <ul id="insightsList"></ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Fungsi untuk mengupdate teks di sebelah kanan slider
+    function updateVal(inputId, displayId, suffix) {
+        document.getElementById(displayId).innerText = document.getElementById(inputId).value + suffix;
+    }
+
+    // Konfigurasi awal Chart.js (Bentuk Speedometer)
+    const ctx = document.getElementById('gaugeChart').getContext('2d');
+    let gaugeChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Skor', 'Sisa'],
+            datasets: [{
+                data: [0, 10], // Skor awal 0 dari 10
+                backgroundColor: ['#555', 'rgba(255,255,255,0.1)'],
+                borderWidth: 0,
+                circumference: 180, // Setengah lingkaran
+                rotation: -90 // Dimulai dari kiri ke kanan
+            }]
+        },
+        options: {
+            cutout: '80%', responsive: true,
+            plugins: { tooltip: { enabled: false }, legend: { display: false } }
+        }
+    });
+
+    async function prediksiSkor() {
+        const btn = document.getElementById('btnPredict');
+        btn.innerText = "Memindai Data..."; btn.disabled = true;
+
+        // Mengambil data dari slider
+        const data = {
+            ai_usage: parseFloat(document.getElementById('ai_usage').value),
+            dependency: parseFloat(document.getElementById('dependency').value),
+            study_hours: parseFloat(document.getElementById('study_hours').value),
+            sleep: parseFloat(document.getElementById('sleep').value),
+            stress: parseFloat(document.getElementById('stress').value)
+        };
+
+        try {
+            // Memanggil API Python
+            const response = await fetch('http://127.0.0.1:5000/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            
+            if(result.score !== undefined) {
+                tampilkanHasil(result.score, data);
+            } else {
+                alert("Error pada prediksi model.");
+            }
+        } catch (error) {
+            alert("Gagal terhubung ke Server API. Pastikan app.py berjalan!");
+        } finally {
+            btn.innerText = "Analisis Sekarang"; btn.disabled = false;
+        }
+    }
+
+    function tampilkanHasil(score, data) {
+        // 1. Update Angka dan Warna Speedometer
+        let warna = '#28a745'; // Hijau default
+        let catText = "Sangat Siap";
+        let catClass = "cat-success";
+
+        if(score <= 4.5) { warna = '#ff4b4b'; catText = "Risiko Tinggi Burnout"; catClass = "cat-danger"; }
+        else if(score <= 7) { warna = '#ffc107'; catText = "Cukup Siap (Perlu Perbaikan)"; catClass = "cat-warning"; }
+
+        document.getElementById('scoreText').innerText = score;
+        document.getElementById('scoreText').style.color = warna;
+        
+        gaugeChart.data.datasets[0].data = [score, 10 - score];
+        gaugeChart.data.datasets[0].backgroundColor = [warna, 'rgba(255,255,255,0.1)'];
+        gaugeChart.update();
+
+        // 2. Update Label Kategori
+        const catLabel = document.getElementById('categoryLabel');
+        catLabel.innerText = catText;
+        catLabel.className = `category ${catClass}`;
+        catLabel.style.display = 'block';
+
+        // 3. Generate Actionable Insights Berdasarkan Input
+        const list = document.getElementById('insightsList');
+        list.innerHTML = ""; // Bersihkan list sebelumnya
+        
+        if (data.stress >= 8) list.innerHTML += `<li>🔴 <b>Tingkat Stres Kritis:</b> Stres Anda sangat tinggi. Ini berisiko mengganggu performa teknis dan wawancara. Prioritaskan istirahat mental.</li>`;
+        if (data.sleep <= 5) list.innerHTML += `<li>🟡 <b>Defisit Tidur:</b> Tidur di bawah 6 jam menurunkan ketajaman logika (krusial untuk IT/Coding). Coba tambah jam istirahat Anda.</li>`;
+        if (data.dependency >= 7 && data.ai_usage >= 5) list.innerHTML += `<li>🟡 <b>Ketergantungan AI:</b> Penggunaan AI Anda intens. Pastikan Anda tidak kehilangan kemampuan 'problem solving' mandiri yang dicari perusahaan.</li>`;
+        if (data.study_hours >= 4 && data.stress <= 5) list.innerHTML += `<li>🟢 <b>Ritme Bagus:</b> Keseimbangan belajar mandiri dan stres Anda sangat baik. Pertahankan untuk persiapan karier!</li>`;
+        
+        if (list.innerHTML === "") list.innerHTML = `<li>🟢 Parameter Anda terlihat stabil. Terus konsisten dengan ritme produktivitas Anda!</li>`;
+        
+        document.getElementById('insightsBox').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
